@@ -1,0 +1,287 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// PostgreSQL (production) — uncomment to switch back:
+// datasource db {
+//   provider = "postgresql"
+//   url      = env("DATABASE_URL")
+// }
+
+model Parent {
+  id           String               @id @default(cuid())
+  name         String
+  email        String               @unique
+  passwordHash String
+  emailVerified DateTime?
+  createdAt    DateTime             @default(now())
+  updatedAt    DateTime             @updatedAt
+  children     Child[]
+  resetTokens  PasswordResetToken[]
+  notifications Notification[]
+
+  @@index([email])
+}
+
+model Child {
+  id               String            @id @default(cuid())
+  parentId         String
+  parent           Parent            @relation(fields: [parentId], references: [id], onDelete: Cascade)
+  name             String
+  age              Int
+  gender           String?
+  avatar           String
+  pinHash          String
+  readingLevel     String            @default("beginner")
+  favoriteCategory String?
+  isPaused         Boolean           @default(false)
+  level            Int               @default(1)
+  xp               Int               @default(0)
+  coins            Int               @default(0)
+  stars            Int               @default(0)
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+  readingProgress  ReadingProgress[]
+  favorites        Favorite[]
+  bookmarks        Bookmark[]
+  achievements     ChildAchievement[]
+  rewards          Reward[]
+  downloadedBooks  DownloadedBook[]
+  readingSessions  ReadingSession[]
+  streak           Streak?
+  notifications    Notification[]
+
+  @@index([parentId])
+  @@index([name, avatar])
+}
+
+model Author {
+  id    String @id @default(cuid())
+  name  String
+  bio   String?
+  books Book[]
+}
+
+model Category {
+  id             String         @id @default(cuid())
+  name           String         @unique
+  slug           String         @unique
+  emoji          String?
+  description    String?
+  color          String?
+  bookCategories BookCategory[]
+}
+
+model Book {
+  id              String            @id @default(cuid())
+  title           String
+  authorId        String
+  author          Author            @relation(fields: [authorId], references: [id])
+  description     String            // PostgreSQL: @db.Text
+  coverUrl        String?
+  coverEmoji      String?
+  coverGradient   String?
+  ageMin          Int
+  ageMax          Int
+  pages           Int
+  readingTime     Int
+  difficulty      String            @default("easy")
+  content         String?           // PostgreSQL: @db.Text
+  audioUrl        String?
+  published       Boolean           @default(true)
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+  bookCategories  BookCategory[]
+  readingProgress ReadingProgress[]
+  favorites       Favorite[]
+  bookmarks       Bookmark[]
+  downloadedBooks DownloadedBook[]
+  readingSessions ReadingSession[]
+  audioBook       AudioBook?
+
+  @@index([authorId])
+  @@index([published])
+}
+
+model BookCategory {
+  bookId     String
+  categoryId String
+  book       Book     @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  category   Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@id([bookId, categoryId])
+}
+
+model ReadingProgress {
+  id          String   @id @default(cuid())
+  childId     String
+  bookId      String
+  child       Child    @relation(fields: [childId], references: [id], onDelete: Cascade)
+  book        Book     @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  currentPage Int      @default(1)
+  percentage  Float    @default(0)
+  lastReadAt  DateTime @default(now())
+  readingTime Int      @default(0)
+  isOffline   Boolean  @default(false)
+  updatedAt   DateTime @updatedAt
+
+  @@unique([childId, bookId])
+  @@index([childId])
+}
+
+model Favorite {
+  id        String   @id @default(cuid())
+  childId   String
+  bookId    String?
+  child     Child    @relation(fields: [childId], references: [id], onDelete: Cascade)
+  book      Book?    @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  type      String   @default("book")
+  authorId  String?
+  createdAt DateTime @default(now())
+
+  @@unique([childId, bookId])
+  @@index([childId])
+}
+
+model Bookmark {
+  id        String   @id @default(cuid())
+  childId   String
+  bookId    String
+  child     Child    @relation(fields: [childId], references: [id], onDelete: Cascade)
+  book      Book     @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  page      Int
+  note      String?
+  createdAt DateTime @default(now())
+
+  @@index([childId, bookId])
+}
+
+model Achievement {
+  id                String             @id @default(cuid())
+  slug              String             @unique
+  name              String
+  description       String
+  icon              String
+  xpReward          Int                @default(0)
+  coinReward        Int                @default(0)
+  childAchievements ChildAchievement[]
+}
+
+model ChildAchievement {
+  id            String      @id @default(cuid())
+  childId       String
+  achievementId String
+  child         Child       @relation(fields: [childId], references: [id], onDelete: Cascade)
+  achievement   Achievement @relation(fields: [achievementId], references: [id], onDelete: Cascade)
+  unlockedAt    DateTime    @default(now())
+
+  @@unique([childId, achievementId])
+}
+
+model Badge {
+  id          String @id @default(cuid())
+  slug        String @unique
+  name        String
+  description String
+  icon        String
+  tier        String @default("bronze")
+}
+
+model Reward {
+  id        String   @id @default(cuid())
+  childId   String
+  child     Child    @relation(fields: [childId], references: [id], onDelete: Cascade)
+  type      String
+  amount    Int
+  reason    String
+  createdAt DateTime @default(now())
+
+  @@index([childId])
+}
+
+model DownloadedBook {
+  id           String   @id @default(cuid())
+  childId      String
+  bookId       String
+  child        Child    @relation(fields: [childId], references: [id], onDelete: Cascade)
+  book         Book     @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  status       String   @default("pending")
+  fileSize     Int?
+  downloadedAt DateTime @default(now())
+
+  @@unique([childId, bookId])
+}
+
+model ReadingSession {
+  id        String    @id @default(cuid())
+  childId   String
+  bookId    String
+  child     Child     @relation(fields: [childId], references: [id], onDelete: Cascade)
+  book      Book      @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  startedAt DateTime  @default(now())
+  endedAt   DateTime?
+  duration  Int       @default(0)
+  pagesRead Int       @default(0)
+
+  @@index([childId])
+}
+
+model AudioBook {
+  id       String @id @default(cuid())
+  bookId   String @unique
+  book     Book   @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  audioUrl String
+  duration Int
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  parentId  String?
+  childId   String?
+  parent    Parent?  @relation(fields: [parentId], references: [id], onDelete: Cascade)
+  child     Child?   @relation(fields: [childId], references: [id], onDelete: Cascade)
+  title     String
+  body      String
+  type      String
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([parentId])
+  @@index([childId])
+}
+
+model DailyChallenge {
+  id          String   @id @default(cuid())
+  title       String
+  description String
+  target      Int
+  xpReward    Int      @default(10)
+  date        DateTime @unique // PostgreSQL: @db.Date
+
+  @@index([date])
+}
+
+model Streak {
+  id            String    @id @default(cuid())
+  childId       String    @unique
+  child         Child     @relation(fields: [childId], references: [id], onDelete: Cascade)
+  currentStreak Int       @default(0)
+  longestStreak Int       @default(0)
+  lastReadDate  DateTime?
+}
+
+model PasswordResetToken {
+  id        String   @id @default(cuid())
+  parentId  String
+  parent    Parent   @relation(fields: [parentId], references: [id], onDelete: Cascade)
+  token     String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([token])
+}
